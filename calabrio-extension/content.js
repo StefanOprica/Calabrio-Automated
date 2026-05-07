@@ -26,8 +26,8 @@ async function handleAgent({ name, status, startTime, endTime }) {
   const hasEnd = endTime && String(endTime).trim() !== '';
 
   if (!hasName || !hasStatus || !hasStart || !hasEnd) {
-    return { 
-      success: false, 
+    return {
+      success: false,
       skipped: true,
       error: `Skipped incomplete row — missing: ${[
         !hasName && 'Agent Name',
@@ -51,6 +51,9 @@ async function handleAgent({ name, status, startTime, endTime }) {
   // ── Step 1: Find the agent checkbox (scroll if needed) ───────────────────
   const checkbox = await findAgentCheckbox(name);
   if (!checkbox) return { success: false, error: `Agent "${name}" not found on page` };
+
+  // ── NEW: Scroll the agent row into view so user can see it ────────────────
+  scrollAgentIntoView(checkbox);
 
   // ── Step 2: Uncheck everyone first ───────────────────────────────────────
   await uncheckAllAgents();
@@ -95,7 +98,7 @@ async function handleAgent({ name, status, startTime, endTime }) {
   // ── Step 6: Fill start and end times ─────────────────────────────────────
   const timeInputs = document.querySelectorAll('input.ant-input[aria-autocomplete="list"]');
   if (timeInputs.length >= 1 && startTime) await fillTimeInput(timeInputs[0], startTime);
-  if (timeInputs.length >= 2 && endTime)   await fillTimeInput(timeInputs[1], endTime);
+  if (timeInputs.length >= 2 && endTime) await fillTimeInput(timeInputs[1], endTime);
   await sleep(300);
 
   // ── Step 7: Save ──────────────────────────────────────────────────────────
@@ -109,6 +112,38 @@ async function handleAgent({ name, status, startTime, endTime }) {
   await sleep(200);
 
   return { success: true };
+}
+
+// ── NEW: Scroll the agent row into view with highlight ────────────────────────
+function scrollAgentIntoView(checkbox) {
+  try {
+    // Find the row container (usually a parent div or tr)
+    let row = checkbox.closest('tr') || checkbox.closest('[class*="row"]') || checkbox.closest('div');
+    
+    // If no specific row found, use the checkbox itself
+    if (!row) row = checkbox;
+
+    // Smooth scroll into the center of the viewport
+    row.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+
+    // Add a temporary highlight effect so user can spot it easily
+    const originalOutline = row.style.outline;
+    const originalBackground = row.style.backgroundColor;
+    
+    row.style.outline = '3px solid #1890ff';
+    row.style.backgroundColor = 'rgba(24, 144, 255, 0.15)';
+    row.style.transition = 'outline 0.3s, background-color 0.3s';
+    
+    // Remove highlight after 2 seconds
+    setTimeout(() => {
+      row.style.outline = originalOutline;
+      row.style.backgroundColor = originalBackground;
+    }, 2000);
+
+  } catch (e) {
+    // Fallback: just scroll the checkbox itself
+    checkbox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
 }
 
 // ── Find an agent checkbox by name, scrolling if needed ──────────────────────
@@ -199,7 +234,7 @@ async function selectNzOption(selectEl, statusText) {
 
   // Press Enter to select the first filtered result
   searchInput.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Enter', keyCode: 13 }));
-  searchInput.dispatchEvent(new KeyboardEvent('keyup',   { bubbles: true, key: 'Enter', keyCode: 13 }));
+  searchInput.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, key: 'Enter', keyCode: 13 }));
   await sleep(300);
 }
 
@@ -214,7 +249,7 @@ async function fillTimeInput(input, timeValue) {
   input.dispatchEvent(new Event('input', { bubbles: true }));
   input.dispatchEvent(new Event('change', { bubbles: true }));
   input.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Enter' }));
-  input.dispatchEvent(new KeyboardEvent('keyup',   { bubbles: true, key: 'Enter' }));
+  input.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, key: 'Enter' }));
   input.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Tab', keyCode: 9 }));
   await sleep(200);
 }
